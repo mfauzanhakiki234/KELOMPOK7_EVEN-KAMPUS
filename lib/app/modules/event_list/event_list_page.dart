@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/widgets/event_banner_image.dart';
+import '../../core/widgets/event_poster_card.dart';
 import '../../data/models/event_model.dart';
 import '../../data/models/user_role.dart';
 import '../../routes/app_routes.dart';
@@ -13,8 +15,259 @@ class EventListPage extends GetView<EventListController> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final role = controller.currentRole;
+    if (role == UserRole.pengguna) {
+      return _buildDarkCatalogScaffold(context);
+    }
+    return _buildManagementScaffold(context, role);
+  }
+
+  /// Tampilan katalog dark-mode modern khusus Role Pengguna.
+  Widget _buildDarkCatalogScaffold(BuildContext context) {
+    return Scaffold(
+      backgroundColor: DarkCatalogPalette.background,
+      appBar: AppBar(
+        backgroundColor: DarkCatalogPalette.surface,
+        foregroundColor: DarkCatalogPalette.heading,
+        title: const Text(
+          'Daftar Event Kampus',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Pengaturan',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Get.toNamed(AppRoutes.settings),
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final int columns = constraints.maxWidth >= 1040
+              ? 3
+              : constraints.maxWidth >= 650
+                  ? 2
+                  : 1;
+
+          return Column(
+            children: [
+              Material(
+                color: DarkCatalogPalette.surface,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1240),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          onChanged: controller.setSearchQuery,
+                          style: const TextStyle(
+                            color: DarkCatalogPalette.heading,
+                          ),
+                          decoration: InputDecoration(
+                            hintText:
+                                'Cari event, penyelenggara, atau lokasi...',
+                            hintStyle: const TextStyle(
+                              color: DarkCatalogPalette.muted,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: DarkCatalogPalette.amber,
+                            ),
+                            filled: true,
+                            fillColor: DarkCatalogPalette.background,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: DarkCatalogPalette.border,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: DarkCatalogPalette.amber,
+                              ),
+                            ),
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 38,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: controller.categories.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, index) {
+                              final category = controller.categories[index];
+                              return Obx(() {
+                                final selected =
+                                    controller.selectedCategory.value ==
+                                        category;
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(20),
+                                  onTap: () => controller.setCategory(category),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: selected
+                                          ? const LinearGradient(
+                                              colors: [
+                                                DarkCatalogPalette.amber,
+                                                DarkCatalogPalette.amberDark,
+                                              ],
+                                            )
+                                          : null,
+                                      color: selected
+                                          ? null
+                                          : DarkCatalogPalette.surfaceElevated,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: selected
+                                            ? DarkCatalogPalette.amber
+                                            : DarkCatalogPalette.border,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      category,
+                                      style: TextStyle(
+                                        color: selected
+                                            ? DarkCatalogPalette.background
+                                            : DarkCatalogPalette.heading,
+                                        fontSize: 12,
+                                        fontWeight: selected
+                                            ? FontWeight.w800
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              });
+                            },
+                          ),
+                        ),
+                        Obx(
+                          () => SwitchListTile.adaptive(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            activeThumbColor: DarkCatalogPalette.amber,
+                            title: const Text(
+                              'Tampilkan hanya event gratis',
+                              style: TextStyle(
+                                color: DarkCatalogPalette.muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                            value: controller.onlyFree.value,
+                            onChanged: controller.toggleOnlyFree,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+              const Divider(height: 1, color: DarkCatalogPalette.border),
+              Expanded(
+                child: Obx(() {
+                  final events = controller.filteredEvents;
+                  if (events.isEmpty) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.event_busy_outlined,
+                              size: 56,
+                              color: DarkCatalogPalette.muted,
+                            ),
+                            SizedBox(height: 12),
+                            Text(
+                              'Tidak ada event yang cocok dengan filter.',
+                              style: TextStyle(
+                                color: DarkCatalogPalette.heading,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  final rows = <Widget>[];
+                  for (int i = 0; i < events.length; i += columns) {
+                    final rowItems = events.sublist(
+                      i,
+                      (i + columns) > events.length
+                          ? events.length
+                          : (i + columns),
+                    );
+                    rows.add(
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: List.generate(columns, (colIndex) {
+                            if (colIndex >= rowItems.length) {
+                              return const Expanded(child: SizedBox.shrink());
+                            }
+                            final event = rowItems[colIndex];
+                            return Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: colIndex < columns - 1 ? 16 : 0,
+                                ),
+                                child: EventPosterCard(
+                                  event: event,
+                                  isRegistered:
+                                      controller.isRegistered(event.id),
+                                  onDetail: () =>
+                                      controller.openEventDetail(event),
+                                  onRsvp: () =>
+                                      controller.toggleRegistration(event),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1240),
+                        child: Column(children: rows),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Tampilan manajemen daftar event untuk Role Admin & Penyelenggara.
+  Widget _buildManagementScaffold(BuildContext context, UserRole role) {
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -31,13 +284,11 @@ class EventListPage extends GetView<EventListController> {
           ),
         ],
       ),
-      floatingActionButton: role == UserRole.penyelenggara
-          ? FloatingActionButton.extended(
-              onPressed: () => Get.toNamed(AppRoutes.createEvent),
-              icon: const Icon(Icons.add),
-              label: const Text('Buat Event'),
-            )
-          : null,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Get.toNamed(AppRoutes.createEvent),
+        icon: const Icon(Icons.add),
+        label: Text(role == UserRole.admin ? 'Tambah Event' : 'Buat Event'),
+      ),
       body: Column(
         children: [
           Padding(
@@ -78,29 +329,27 @@ class EventListPage extends GetView<EventListController> {
               },
             ),
           ),
-          if (role != UserRole.pengguna) ...[
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 44,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                scrollDirection: Axis.horizontal,
-                itemCount: controller.statusFilters.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final status = controller.statusFilters[index];
-                  return Obx(() {
-                    final selected = controller.selectedStatus.value == status;
-                    return FilterChip(
-                      label: Text('Status: $status'),
-                      selected: selected,
-                      onSelected: (_) => controller.setStatusFilter(status),
-                    );
-                  });
-                },
-              ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 44,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: controller.statusFilters.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final status = controller.statusFilters[index];
+                return Obx(() {
+                  final selected = controller.selectedStatus.value == status;
+                  return FilterChip(
+                    label: Text('Status: $status'),
+                    selected: selected,
+                    onSelected: (_) => controller.setStatusFilter(status),
+                  );
+                });
+              },
             ),
-          ],
+          ),
           Obx(
             () => SwitchListTile.adaptive(
               dense: true,
@@ -147,7 +396,6 @@ class EventListPage extends GetView<EventListController> {
                   final event = events[index];
                   return _EventCard(
                     event: event,
-                    showStatusBadge: role != UserRole.pengguna,
                     isRegistered: controller.isRegistered(event.id),
                     onTap: () => controller.openEventDetail(event),
                   );
@@ -163,13 +411,11 @@ class EventListPage extends GetView<EventListController> {
 
 class _EventCard extends StatelessWidget {
   final EventModel event;
-  final bool showStatusBadge;
   final bool isRegistered;
   final VoidCallback onTap;
 
   const _EventCard({
     required this.event,
-    required this.showStatusBadge,
     required this.isRegistered,
     required this.onTap,
   });
@@ -193,6 +439,14 @@ class _EventCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (event.hasBanner) ...[
+                EventBannerImage(
+                  bannerBytes: event.bannerBytes,
+                  bannerUrl: event.bannerUrl,
+                  maxHeight: 260,
+                ),
+                const SizedBox(height: 12),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -236,24 +490,23 @@ class _EventCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (showStatusBadge)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: event.status.color.withAlpha(30),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        event.status.label,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: event.status.color,
-                          fontWeight: FontWeight.bold,
-                        ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: event.status.color.withAlpha(30),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      event.status.label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: event.status.color,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
+                  ),
                   if (isRegistered)
                     Icon(
                       Icons.check_circle,

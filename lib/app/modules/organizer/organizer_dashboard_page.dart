@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/widgets/event_banner_image.dart';
 import '../../data/models/event_model.dart';
 import '../../data/models/user_role.dart';
 import '../../data/repositories/event_repository.dart';
@@ -320,6 +321,14 @@ class OrganizerDashboardPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (event.hasBanner) ...[
+                            EventBannerImage(
+                              bannerBytes: event.bannerBytes,
+                              bannerUrl: event.bannerUrl,
+                              maxHeight: 260,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           Row(
                             children: [
                               Container(

@@ -51,7 +51,9 @@ class AppPages {
     GetPage(
       name: AppRoutes.createEvent,
       page: () => const CreateEventPage(),
-      middlewares: [RoleMiddleware([UserRole.penyelenggara])],
+      middlewares: [
+        RoleMiddleware([UserRole.admin, UserRole.penyelenggara]),
+      ],
       transition: Transition.downToUp,
       transitionDuration: const Duration(milliseconds: 280),
     ),

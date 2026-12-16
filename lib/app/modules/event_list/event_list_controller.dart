@@ -21,6 +21,7 @@ class EventListController extends GetxController {
     'Semua',
     'Seminar',
     'Workshop',
+    'Seni & Budaya',
     'Lomba',
     'UKM',
     'Sosial',

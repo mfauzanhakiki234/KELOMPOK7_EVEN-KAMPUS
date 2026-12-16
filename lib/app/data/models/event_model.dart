@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Status persetujuan event oleh Admin Kampus.
@@ -42,7 +43,8 @@ enum EventStatus {
 }
 
 /// Model data untuk setiap item Event Kampus.
-/// Mendukung status persetujuan (Admin), kepemilikan (Penyelenggara), dan RSVP (Pengguna).
+/// Mendukung status persetujuan (Admin), kepemilikan (Penyelenggara),
+/// banner foto (URL Google/Web maupun file lokal), jadwal sesi, dan RSVP (Pengguna).
 class EventModel {
   final String id;
   final String nama;
@@ -58,6 +60,8 @@ class EventModel {
   final bool gratis;
   final String harga;
   final EventStatus status;
+  final String? bannerUrl;
+  final Uint8List? bannerBytes;
 
   const EventModel({
     required this.id,
@@ -74,9 +78,15 @@ class EventModel {
     required this.gratis,
     required this.harga,
     this.status = EventStatus.approved,
+    this.bannerUrl,
+    this.bannerBytes,
   });
 
   int get sisaKuota => (kuota - terdaftar).clamp(0, kuota);
+
+  bool get hasBanner =>
+      bannerBytes != null ||
+      (bannerUrl != null && bannerUrl!.trim().isNotEmpty);
 
   EventModel copyWith({
     String? id,
@@ -93,6 +103,8 @@ class EventModel {
     bool? gratis,
     String? harga,
     EventStatus? status,
+    String? bannerUrl,
+    Uint8List? bannerBytes,
   }) {
     return EventModel(
       id: id ?? this.id,
@@ -109,6 +121,8 @@ class EventModel {
       gratis: gratis ?? this.gratis,
       harga: harga ?? this.harga,
       status: status ?? this.status,
+      bannerUrl: bannerUrl ?? this.bannerUrl,
+      bannerBytes: bannerBytes ?? this.bannerBytes,
     );
   }
 
@@ -128,6 +142,7 @@ class EventModel {
       'gratis': gratis,
       'harga': harga,
       'status': status.name,
+      'bannerUrl': bannerUrl,
     };
   }
 
@@ -148,6 +163,7 @@ class EventModel {
       gratis: map['gratis'] as bool? ?? true,
       harga: map['harga']?.toString() ?? 'Gratis',
       status: EventStatus.fromKey(map['status']?.toString()),
+      bannerUrl: map['bannerUrl']?.toString(),
     );
   }
 }

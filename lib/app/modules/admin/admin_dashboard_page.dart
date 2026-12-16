@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/widgets/event_banner_image.dart';
 import '../../data/models/event_model.dart';
 import '../../data/models/user_role.dart';
 import '../../data/repositories/event_repository.dart';
@@ -48,6 +49,11 @@ class AdminDashboardPage extends StatelessWidget {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Get.toNamed(AppRoutes.createEvent),
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah Event'),
+      ),
       body: Obx(() {
         final allEvents = repo.events;
         final pending = repo.pendingEvents;
@@ -64,7 +70,7 @@ class AdminDashboardPage extends StatelessWidget {
         }
 
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
           children: [
             Container(
               padding: const EdgeInsets.all(20),
@@ -142,10 +148,25 @@ class AdminDashboardPage extends StatelessWidget {
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(height: 14),
-                  FilledButton.tonalIcon(
-                    onPressed: () => Get.toNamed(AppRoutes.events),
-                    icon: const Icon(Icons.fact_check_outlined),
-                    label: const Text('Kelola Semua Event'),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: () => Get.toNamed(AppRoutes.createEvent),
+                        icon: const Icon(Icons.add_circle_outline),
+                        label: const Text('Tambah Event Baru'),
+                      ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white70),
+                        ),
+                        onPressed: () => Get.toNamed(AppRoutes.events),
+                        icon: const Icon(Icons.fact_check_outlined),
+                        label: const Text('Kelola Semua Event'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -371,6 +392,14 @@ class _PendingEventCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (event.hasBanner) ...[
+              EventBannerImage(
+                bannerBytes: event.bannerBytes,
+                bannerUrl: event.bannerUrl,
+                maxHeight: 260,
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 Container(

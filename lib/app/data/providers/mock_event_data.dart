@@ -1,7 +1,7 @@
 import '../models/event_model.dart';
 
 /// Data dummy awal untuk tahap T10–T11 (sebelum integrasi SQLite & Cloud).
-/// Mencakup event yang sudah disetujui dan pengajuan event menunggu verifikasi Admin.
+/// Mencakup event disetujui dan pengajuan menunggu verifikasi Admin.
 class MockEventData {
   MockEventData._();
 
@@ -65,19 +65,19 @@ class MockEventData {
     ),
     EventModel(
       id: 'EVT-004',
-      nama: 'Expo UKM & Organisasi Mahasiswa 2026',
+      nama: 'Pentas Seni & Teater Kampus: Jejak Waktu',
       deskripsi:
-          'Pameran tahunan seluruh Unit Kegiatan Mahasiswa dan organisasi kampus. '
-          'Temukan komunitas minat bakat, daftar kepanitiaan baru, dan saksikan '
-          'pertunjukan seni dari berbagai UKM.',
-      kategori: 'UKM',
+          'Pementasan seni pertunjukan mahasiswa yang memadukan teater tradisi, '
+          'musik akustik, dan tata panggung modern. Terbuka gratis untuk seluruh '
+          'civitas akademika dan tamu undangan kampus.',
+      kategori: 'Seni & Budaya',
       tanggal: '27 Des 2026',
-      waktu: '09.00 - 17.00 WIB',
-      lokasi: 'Lapangan Utama Kampus',
-      penyelenggara: 'BEM Universitas',
+      waktu: '19.30 - 21.30 WIB',
+      lokasi: 'Gedung Kesenian Kampus',
+      penyelenggara: 'UKM Seni & Teater Mahasiswa',
       createdByEmail: 'bem@kampus.ac.id',
-      kuota: 500,
-      terdaftar: 310,
+      kuota: 350,
+      terdaftar: 215,
       gratis: true,
       harga: 'Gratis',
       status: EventStatus.approved,

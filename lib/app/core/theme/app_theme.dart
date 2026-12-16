@@ -1,43 +1,57 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-/// Konfigurasi tema terang dan gelap aplikasi EventKampus.
+/// Konfigurasi tema terang dan gelap aplikasi EventKampus
+/// menggunakan font Plus Jakarta Sans dan palet Royal Navy & Mint Green.
 class AppTheme {
   AppTheme._();
 
-  static const Color _seedColor = Color(0xFF2F54EB);
+  static const Color _seedColor = Color(0xFF1D39B8);
+  static const Color _darkSeedColor = Color(0xFF34D399);
 
   static ThemeData get lightTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.light,
     );
-    return ThemeData(
+    final baseTheme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFFF6F7FB),
-      appBarTheme: AppBarTheme(
+      scaffoldBackgroundColor: const Color(0xFFF7F9FC),
+      appBarTheme: const AppBarTheme(
         centerTitle: false,
         elevation: 0,
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
+        backgroundColor: Color(0xFF0F1B4C),
+        foregroundColor: Colors.white,
       ),
+    );
+    return baseTheme.copyWith(
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(baseTheme.textTheme),
+      primaryTextTheme:
+          GoogleFonts.plusJakartaSansTextTheme(baseTheme.primaryTextTheme),
     );
   }
 
   static ThemeData get darkTheme {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _seedColor,
+      seedColor: _darkSeedColor,
       brightness: Brightness.dark,
     );
-    return ThemeData(
+    final baseTheme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      appBarTheme: AppBarTheme(
+      scaffoldBackgroundColor: const Color(0xFF0B1126),
+      appBarTheme: const AppBarTheme(
         centerTitle: false,
         elevation: 0,
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
+        backgroundColor: Color(0xFF0F1B4C),
+        foregroundColor: Color(0xFFF8FAFC),
       ),
+    );
+    return baseTheme.copyWith(
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(baseTheme.textTheme),
+      primaryTextTheme:
+          GoogleFonts.plusJakartaSansTextTheme(baseTheme.primaryTextTheme),
     );
   }
 }
