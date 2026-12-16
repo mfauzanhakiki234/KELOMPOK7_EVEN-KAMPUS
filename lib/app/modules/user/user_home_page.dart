@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 import '../../core/services/storage_service.dart';
 import '../../core/widgets/event_poster_card.dart';
@@ -9,8 +13,8 @@ import '../../routes/app_routes.dart';
 import '../auth/auth_controller.dart';
 
 /// Halaman Khusus Role 3: PENGGUNA / MAHASISWA.
-/// Mengusung desain Dark Mode modern (#0B0D12 / #161923) dengan aksen Amber/Gold,
-/// navigasi cepat, filter katalog, bagian Tiket/RSVP Saya, dan kartu poster event.
+/// Menggunakan palet Royal Navy, White Card, Mint Green, dan font Plus Jakarta Sans,
+/// dilengkapi Shake-to-Refresh (sensors_plus), filter katalog, RSVP, dan navigasi GetX.
 class UserHomePage extends StatefulWidget {
   const UserHomePage({super.key});
 
@@ -23,6 +27,9 @@ class _UserHomePageState extends State<UserHomePage> {
   final GlobalKey _rsvpSectionKey = GlobalKey();
   final GlobalKey _catalogSectionKey = GlobalKey();
   final TextEditingController _searchController = TextEditingController();
+
+  StreamSubscription<AccelerometerEvent>? _accelSubscription;
+  DateTime? _lastShakeTime;
 
   String _selectedCategory = 'Semua Event';
   String _searchQuery = '';
@@ -43,10 +50,42 @@ class _UserHomePageState extends State<UserHomePage> {
   void initState() {
     super.initState();
     _onlyFree = StorageService.onlyFreeEvents;
+    _startAccelerometerListener();
+  }
+
+  void _startAccelerometerListener() {
+    if (kIsWeb) return;
+    try {
+      _accelSubscription = accelerometerEventStream().listen(
+        (event) {
+          if (event.x.abs() > 16 || event.y.abs() > 16) {
+            final now = DateTime.now();
+            if (_lastShakeTime == null ||
+                now.difference(_lastShakeTime!) > const Duration(seconds: 2)) {
+              _lastShakeTime = now;
+              if (!mounted) return;
+              Get.find<EventRepository>().events.refresh();
+              Get.snackbar(
+                'Daftar Event Diperbarui',
+                'Shake-to-Refresh mendeteksi guncangan perangkat.',
+                snackPosition: SnackPosition.BOTTOM,
+              );
+            }
+          }
+        },
+        onError: (_) {
+          // Abaikan jika perangkat/emulator tidak mendukung sensor accelerometer.
+        },
+        cancelOnError: true,
+      );
+    } catch (_) {
+      // Aman di lingkungan test atau platform tanpa sensor.
+    }
   }
 
   @override
   void dispose() {
+    _accelSubscription?.cancel();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -116,14 +155,12 @@ class _UserHomePageState extends State<UserHomePage> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [DarkCatalogPalette.amber, DarkCatalogPalette.amberDark],
-            ),
+            color: DarkCatalogPalette.mint,
             borderRadius: BorderRadius.circular(10),
           ),
           child: const Icon(
             Icons.school_rounded,
-            color: DarkCatalogPalette.background,
+            color: DarkCatalogPalette.navyDeep,
             size: 20,
           ),
         ),
@@ -131,7 +168,7 @@ class _UserHomePageState extends State<UserHomePage> {
         const Text(
           'EventKampus',
           style: TextStyle(
-            color: DarkCatalogPalette.heading,
+            color: Colors.white,
             fontSize: 18,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.2,
@@ -182,27 +219,27 @@ class _UserHomePageState extends State<UserHomePage> {
             margin: const EdgeInsets.only(right: 8),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: DarkCatalogPalette.surfaceElevated,
+              color: Colors.white.withAlpha(22),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: DarkCatalogPalette.border),
+              border: Border.all(color: Colors.white.withAlpha(45)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const CircleAvatar(
                   radius: 10,
-                  backgroundColor: DarkCatalogPalette.amber,
+                  backgroundColor: DarkCatalogPalette.mint,
                   child: Icon(
                     Icons.person,
                     size: 13,
-                    color: DarkCatalogPalette.background,
+                    color: DarkCatalogPalette.navyDeep,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   '$userName • Mahasiswa',
                   style: const TextStyle(
-                    color: DarkCatalogPalette.heading,
+                    color: Colors.white,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -214,7 +251,7 @@ class _UserHomePageState extends State<UserHomePage> {
           tooltip: 'Pengaturan',
           icon: const Icon(
             Icons.settings_outlined,
-            color: DarkCatalogPalette.heading,
+            color: Colors.white,
           ),
           onPressed: () => Get.toNamed(AppRoutes.settings),
         ),
@@ -222,7 +259,7 @@ class _UserHomePageState extends State<UserHomePage> {
           tooltip: 'Keluar',
           icon: const Icon(
             Icons.logout_rounded,
-            color: DarkCatalogPalette.muted,
+            color: Color(0xFFCBD5E1),
           ),
           onPressed: () => _confirmLogout(authController),
         ),
@@ -230,10 +267,10 @@ class _UserHomePageState extends State<UserHomePage> {
     );
 
     return Container(
-      decoration: const BoxDecoration(
-        color: DarkCatalogPalette.surface,
+      decoration: BoxDecoration(
+        color: DarkCatalogPalette.navyDeep,
         border: Border(
-          bottom: BorderSide(color: DarkCatalogPalette.border),
+          bottom: BorderSide(color: Colors.white.withAlpha(24)),
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -274,12 +311,11 @@ class _UserHomePageState extends State<UserHomePage> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1A1E2B), Color(0xFF12151E)],
+          colors: [DarkCatalogPalette.navyDeep, DarkCatalogPalette.navyMid],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: DarkCatalogPalette.amber.withAlpha(65)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,16 +329,16 @@ class _UserHomePageState extends State<UserHomePage> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: DarkCatalogPalette.amber.withAlpha(30),
+                  color: DarkCatalogPalette.mint.withAlpha(35),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: DarkCatalogPalette.amber.withAlpha(100),
+                    color: DarkCatalogPalette.mint.withAlpha(110),
                   ),
                 ),
                 child: const Text(
                   'ROLE: PENGGUNA / MAHASISWA',
                   style: TextStyle(
-                    color: DarkCatalogPalette.amber,
+                    color: DarkCatalogPalette.mint,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.8,
@@ -312,7 +348,7 @@ class _UserHomePageState extends State<UserHomePage> {
               Text(
                 authController.userEmail.value,
                 style: const TextStyle(
-                  color: DarkCatalogPalette.muted,
+                  color: Color(0xFFCBD5E1),
                   fontSize: 12,
                 ),
               ),
@@ -322,7 +358,7 @@ class _UserHomePageState extends State<UserHomePage> {
           Text(
             'Halo, $userName 👋',
             style: const TextStyle(
-              color: DarkCatalogPalette.heading,
+              color: Colors.white,
               fontSize: 24,
               fontWeight: FontWeight.w800,
             ),
@@ -331,7 +367,7 @@ class _UserHomePageState extends State<UserHomePage> {
           const Text(
             'Temukan seminar, workshop, lomba, dan kegiatan UKM terverifikasi di kampus.',
             style: TextStyle(
-              color: DarkCatalogPalette.muted,
+              color: Color(0xFFE2E8F0),
               fontSize: 14,
               height: 1.4,
             ),
@@ -361,14 +397,17 @@ class _UserHomePageState extends State<UserHomePage> {
                     )
                   : null,
               filled: true,
-              fillColor: DarkCatalogPalette.background,
+              fillColor: Colors.white,
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: DarkCatalogPalette.border),
+                borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: DarkCatalogPalette.amber),
+                borderSide: const BorderSide(
+                  color: DarkCatalogPalette.mint,
+                  width: 2,
+                ),
               ),
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
             ),
@@ -390,28 +429,22 @@ class _UserHomePageState extends State<UserHomePage> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      gradient: selected
-                          ? const LinearGradient(
-                              colors: [
-                                DarkCatalogPalette.amber,
-                                DarkCatalogPalette.amberDark,
-                              ],
-                            )
-                          : null,
-                      color: selected ? null : DarkCatalogPalette.surfaceElevated,
+                      color: selected
+                          ? DarkCatalogPalette.mint
+                          : Colors.white.withAlpha(22),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: selected
-                            ? DarkCatalogPalette.amber
-                            : DarkCatalogPalette.border,
+                            ? DarkCatalogPalette.mint
+                            : Colors.white.withAlpha(45),
                       ),
                     ),
                     child: Text(
                       category,
                       style: TextStyle(
                         color: selected
-                            ? DarkCatalogPalette.background
-                            : DarkCatalogPalette.heading,
+                            ? DarkCatalogPalette.navyDeep
+                            : Colors.white,
                         fontSize: 12.5,
                         fontWeight:
                             selected ? FontWeight.w800 : FontWeight.w500,
@@ -431,13 +464,13 @@ class _UserHomePageState extends State<UserHomePage> {
                   ),
                   decoration: BoxDecoration(
                     color: _onlyFree
-                        ? DarkCatalogPalette.emerald.withAlpha(35)
-                        : DarkCatalogPalette.surfaceElevated,
+                        ? DarkCatalogPalette.emerald
+                        : Colors.white.withAlpha(22),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: _onlyFree
                           ? DarkCatalogPalette.emerald
-                          : DarkCatalogPalette.border,
+                          : Colors.white.withAlpha(45),
                     ),
                   ),
                   child: Row(
@@ -448,19 +481,16 @@ class _UserHomePageState extends State<UserHomePage> {
                             ? Icons.check_circle
                             : Icons.confirmation_num_outlined,
                         size: 14,
-                        color: _onlyFree
-                            ? DarkCatalogPalette.emerald
-                            : DarkCatalogPalette.muted,
+                        color: Colors.white,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Tiket Gratis',
                         style: TextStyle(
-                          color: _onlyFree
-                              ? DarkCatalogPalette.emerald
-                              : DarkCatalogPalette.heading,
+                          color: Colors.white,
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight:
+                              _onlyFree ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
                     ],
@@ -506,7 +536,7 @@ class _UserHomePageState extends State<UserHomePage> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: DarkCatalogPalette.surface.withAlpha(220),
+                color: DarkCatalogPalette.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: DarkCatalogPalette.border),
               ),
@@ -515,10 +545,10 @@ class _UserHomePageState extends State<UserHomePage> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: DarkCatalogPalette.amber.withAlpha(26),
+                      color: DarkCatalogPalette.amber.withAlpha(22),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: DarkCatalogPalette.amber.withAlpha(80),
+                        color: DarkCatalogPalette.amber.withAlpha(70),
                       ),
                     ),
                     child: const Icon(
@@ -586,7 +616,7 @@ class _UserHomePageState extends State<UserHomePage> {
                           color: DarkCatalogPalette.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: DarkCatalogPalette.emerald.withAlpha(110),
+                            color: DarkCatalogPalette.emerald.withAlpha(130),
                           ),
                         ),
                         child: Column(
@@ -602,7 +632,7 @@ class _UserHomePageState extends State<UserHomePage> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: DarkCatalogPalette.emerald
-                                        .withAlpha(35),
+                                        .withAlpha(30),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: const Text(
@@ -911,21 +941,19 @@ class _NavTabPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: active
-              ? DarkCatalogPalette.amber.withAlpha(28)
+              ? DarkCatalogPalette.mint.withAlpha(38)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: active
-                ? DarkCatalogPalette.amber.withAlpha(110)
+                ? DarkCatalogPalette.mint.withAlpha(140)
                 : Colors.transparent,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active
-                ? DarkCatalogPalette.amber
-                : DarkCatalogPalette.muted,
+            color: active ? DarkCatalogPalette.mint : Colors.white70,
             fontSize: 12.5,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           ),

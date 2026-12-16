@@ -27,8 +27,8 @@ class EventListPage extends GetView<EventListController> {
     return Scaffold(
       backgroundColor: DarkCatalogPalette.background,
       appBar: AppBar(
-        backgroundColor: DarkCatalogPalette.surface,
-        foregroundColor: DarkCatalogPalette.heading,
+        backgroundColor: DarkCatalogPalette.navyDeep,
+        foregroundColor: Colors.white,
         title: const Text(
           'Daftar Event Kampus',
           style: TextStyle(fontWeight: FontWeight.w800),
@@ -77,7 +77,7 @@ class EventListPage extends GetView<EventListController> {
                               color: DarkCatalogPalette.amber,
                             ),
                             filled: true,
-                            fillColor: DarkCatalogPalette.background,
+                            fillColor: DarkCatalogPalette.surfaceElevated,
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
                               borderSide: const BorderSide(
@@ -139,7 +139,7 @@ class EventListPage extends GetView<EventListController> {
                                       category,
                                       style: TextStyle(
                                         color: selected
-                                            ? DarkCatalogPalette.background
+                                            ? Colors.white
                                             : DarkCatalogPalette.heading,
                                         fontSize: 12,
                                         fontWeight: selected

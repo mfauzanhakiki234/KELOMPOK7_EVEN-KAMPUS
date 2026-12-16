@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/services/device_feature_service.dart';
 import '../../core/widgets/event_banner_image.dart';
 import '../../data/models/event_model.dart';
 import '../../data/models/user_role.dart';
@@ -12,7 +13,8 @@ import '../auth/auth_controller.dart';
 enum _BannerSource { linkGoogle, fileLokal }
 
 /// Halaman Tambah / Ajukan Event untuk Role Admin maupun Penyelenggara Event.
-/// Mendukung unggah foto banner dari Link Google/URL maupun File Lokal.
+/// Terintegrasi dengan fitur device Pertemuan 12: Kamera/Galeri (permission_handler)
+/// serta Lokasi GPS & Reverse Geocoding (geolocator + geocoding).
 class CreateEventPage extends StatefulWidget {
   const CreateEventPage({super.key});
 
@@ -32,11 +34,13 @@ class _CreateEventPageState extends State<CreateEventPage> {
   final _deskripsiController = TextEditingController();
   final _bannerUrlController = TextEditingController();
 
-  final ImagePicker _imagePicker = ImagePicker();
-
   String _kategori = 'Seminar';
   bool _gratis = true;
   bool _publishDirectly = true;
+  bool _isFetchingLocation = false;
+  double? _latitude;
+  double? _longitude;
+
   _BannerSource _bannerSource = _BannerSource.linkGoogle;
   String? _appliedBannerUrl;
   Uint8List? _bannerBytes;
@@ -77,26 +81,35 @@ class _CreateEventPageState extends State<CreateEventPage> {
   }
 
   Future<void> _pickLocalImage(ImageSource source) async {
+    final result = await DeviceFeatureService.pickPhoto(source: source);
+    if (result == null || !mounted) return;
+    setState(() {
+      _bannerBytes = result.bytes;
+      _pickedFileName = result.fileName;
+      _appliedBannerUrl = null;
+    });
+  }
+
+  Future<void> _fillCurrentGpsLocation() async {
+    setState(() => _isFetchingLocation = true);
     try {
-      final XFile? file = await _imagePicker.pickImage(
-        source: source,
-        maxWidth: 1600,
-        imageQuality: 85,
-      );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
+      final result =
+          await DeviceFeatureService.getCurrentLocationWithAddress();
+      if (result == null || !mounted) return;
       setState(() {
-        _bannerBytes = bytes;
-        _pickedFileName = file.name;
-        _appliedBannerUrl = null;
+        _latitude = result.latitude;
+        _longitude = result.longitude;
+        _lokasiController.text = result.address;
       });
-    } catch (e) {
       Get.snackbar(
-        'Gagal Memilih Foto',
-        'Tidak dapat membuka pemilih gambar: $e',
+        'Lokasi GPS Didapatkan',
+        result.address,
         snackPosition: SnackPosition.BOTTOM,
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingLocation = false);
+      }
     }
   }
 
@@ -136,7 +149,6 @@ class _CreateEventPageState extends State<CreateEventPage> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    // Jika user mengetik link namun belum menekan "Terapkan Link", pakai input URL langsung.
     String? finalUrl = _appliedBannerUrl;
     if (_bannerBytes == null &&
         _bannerSource == _BannerSource.linkGoogle &&
@@ -158,6 +170,8 @@ class _CreateEventPageState extends State<CreateEventPage> {
       tanggal: _tanggalController.text.trim(),
       waktu: _waktuController.text.trim(),
       lokasi: _lokasiController.text.trim(),
+      latitude: _latitude,
+      longitude: _longitude,
       penyelenggara: _penyelenggaraController.text.trim(),
       createdByEmail: _authController.userEmail.value.isEmpty
           ? 'panitia@kampus.ac.id'
@@ -273,7 +287,7 @@ class _CreateEventPageState extends State<CreateEventPage> {
                         ),
                         ChoiceChip(
                           avatar: const Icon(Icons.folder_open, size: 16),
-                          label: const Text('File Lokal'),
+                          label: const Text('File Lokal / Kamera'),
                           selected: _bannerSource == _BannerSource.fileLokal,
                           onSelected: (_) {
                             setState(() {
@@ -290,8 +304,7 @@ class _CreateEventPageState extends State<CreateEventPage> {
                         keyboardType: TextInputType.url,
                         decoration: InputDecoration(
                           labelText: 'Link Foto Banner (Google / URL)',
-                          hintText:
-                              'https://... atau link share Google Drive',
+                          hintText: 'https://... atau link share Google Drive',
                           prefixIcon: const Icon(Icons.public),
                           border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
@@ -431,11 +444,43 @@ class _CreateEventPageState extends State<CreateEventPage> {
               controller: _lokasiController,
               decoration: const InputDecoration(
                 labelText: 'Lokasi Pelaksanaan',
-                hintText: 'Contoh: Auditorium Gedung A',
+                hintText: 'Contoh: Auditorium Gedung A atau isi via GPS',
                 border: OutlineInputBorder(),
               ),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Lokasi wajib diisi' : null,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed:
+                      _isFetchingLocation ? null : _fillCurrentGpsLocation,
+                  icon: _isFetchingLocation
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location_rounded, size: 18),
+                  label: Text(
+                    _isFetchingLocation
+                        ? 'Mengambil GPS...'
+                        : 'Ambil Lokasi Sekarang (GPS)',
+                  ),
+                ),
+                if (_latitude != null && _longitude != null)
+                  Chip(
+                    avatar: const Icon(Icons.pin_drop_outlined, size: 16),
+                    label: Text(
+                      '${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
             ),
             const SizedBox(height: 14),
             TextFormField(

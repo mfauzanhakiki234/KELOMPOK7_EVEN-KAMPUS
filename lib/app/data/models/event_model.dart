@@ -53,6 +53,8 @@ class EventModel {
   final String tanggal;
   final String waktu;
   final String lokasi;
+  final double? latitude;
+  final double? longitude;
   final String penyelenggara;
   final String createdByEmail;
   final int kuota;
@@ -71,6 +73,8 @@ class EventModel {
     required this.tanggal,
     required this.waktu,
     required this.lokasi,
+    this.latitude,
+    this.longitude,
     required this.penyelenggara,
     this.createdByEmail = 'panitia@kampus.ac.id',
     required this.kuota,
@@ -96,6 +100,8 @@ class EventModel {
     String? tanggal,
     String? waktu,
     String? lokasi,
+    double? latitude,
+    double? longitude,
     String? penyelenggara,
     String? createdByEmail,
     int? kuota,
@@ -114,6 +120,8 @@ class EventModel {
       tanggal: tanggal ?? this.tanggal,
       waktu: waktu ?? this.waktu,
       lokasi: lokasi ?? this.lokasi,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       penyelenggara: penyelenggara ?? this.penyelenggara,
       createdByEmail: createdByEmail ?? this.createdByEmail,
       kuota: kuota ?? this.kuota,
@@ -135,6 +143,8 @@ class EventModel {
       'tanggal': tanggal,
       'waktu': waktu,
       'lokasi': lokasi,
+      'latitude': latitude,
+      'longitude': longitude,
       'penyelenggara': penyelenggara,
       'createdByEmail': createdByEmail,
       'kuota': kuota,
@@ -155,6 +165,8 @@ class EventModel {
       tanggal: map['tanggal']?.toString() ?? '-',
       waktu: map['waktu']?.toString() ?? '-',
       lokasi: map['lokasi']?.toString() ?? '-',
+      latitude: (map['latitude'] as num?)?.toDouble(),
+      longitude: (map['longitude'] as num?)?.toDouble(),
       penyelenggara: map['penyelenggara']?.toString() ?? '-',
       createdByEmail:
           map['createdByEmail']?.toString() ?? 'panitia@kampus.ac.id',

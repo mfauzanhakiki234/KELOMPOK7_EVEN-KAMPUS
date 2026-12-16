@@ -83,7 +83,12 @@ void main() {
     authController.toggleLocalSimulation(true);
     await authController.checkSession();
 
-    await tester.pumpWidget(const EventKampusApp(initialRoute: AppRoutes.login));
+    await tester.pumpWidget(
+      const EventKampusApp(
+        initialRoute: AppRoutes.login,
+        useGoogleFonts: false,
+      ),
+    );
     await tester.pumpAndSettle();
 
     // --- 1. TEST ROLE ADMIN ---
@@ -109,11 +114,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Dashboard Admin'), findsOneWidget);
 
-    // Admin dapat membuka halaman Tambah Event Baru dengan menu banner foto
+    // Admin dapat membuka halaman Tambah Event Baru dengan menu banner foto & GPS
     await tester.tap(find.text('Tambah Event Baru'));
     await tester.pumpAndSettle();
     expect(find.text('Link Google / URL'), findsOneWidget);
-    expect(find.text('File Lokal'), findsOneWidget);
+    expect(find.text('File Lokal / Kamera'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Ambil Lokasi Sekarang (GPS)'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CreateEventPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Ambil Lokasi Sekarang (GPS)'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
@@ -208,6 +224,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Detail Event'), findsOneWidget);
     expect(find.text('Daftar / RSVP Event Ini'), findsOneWidget);
+    expect(find.text('Cek Lokasi & Jarak Saya (GPS)'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();

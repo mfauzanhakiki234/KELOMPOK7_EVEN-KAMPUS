@@ -9,7 +9,7 @@ class AppTheme {
   static const Color _seedColor = Color(0xFF1D39B8);
   static const Color _darkSeedColor = Color(0xFF34D399);
 
-  static ThemeData get lightTheme {
+  static ThemeData lightTheme({bool useGoogleFonts = true}) {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: Brightness.light,
@@ -25,6 +25,7 @@ class AppTheme {
         foregroundColor: Colors.white,
       ),
     );
+    if (!useGoogleFonts) return baseTheme;
     return baseTheme.copyWith(
       textTheme: GoogleFonts.plusJakartaSansTextTheme(baseTheme.textTheme),
       primaryTextTheme:
@@ -32,7 +33,7 @@ class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData darkTheme({bool useGoogleFonts = true}) {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _darkSeedColor,
       brightness: Brightness.dark,
@@ -48,6 +49,7 @@ class AppTheme {
         foregroundColor: Color(0xFFF8FAFC),
       ),
     );
+    if (!useGoogleFonts) return baseTheme;
     return baseTheme.copyWith(
       textTheme: GoogleFonts.plusJakartaSansTextTheme(baseTheme.textTheme),
       primaryTextTheme:

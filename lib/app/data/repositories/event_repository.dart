@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../models/event_model.dart';
@@ -10,6 +11,7 @@ class EventRepository extends GetxService {
   final RxSet<String> registeredEventIds = <String>{}.obs;
   final RxMap<String, List<String>> eventParticipants =
       <String, List<String>>{}.obs;
+  final RxMap<String, Uint8List> checkInPhotos = <String, Uint8List>{}.obs;
 
   @override
   void onInit() {
@@ -20,6 +22,7 @@ class EventRepository extends GetxService {
   void resetToInitialData() {
     events.assignAll(MockEventData.events);
     registeredEventIds.clear();
+    checkInPhotos.clear();
     eventParticipants.assignAll({
       'EVT-001': [
         'Alya Putri (2341010)',
@@ -65,6 +68,16 @@ class EventRepository extends GetxService {
 
   List<String> participantsFor(String eventId) =>
       eventParticipants[eventId] ?? const <String>[];
+
+  Uint8List? checkInPhotoFor(String eventId) => checkInPhotos[eventId];
+
+  void saveCheckInPhoto(String eventId, Uint8List bytes) {
+    checkInPhotos[eventId] = bytes;
+  }
+
+  void clearCheckInPhoto(String eventId) {
+    checkInPhotos.remove(eventId);
+  }
 
   EventModel? findById(String id) {
     for (final item in events) {
@@ -129,6 +142,7 @@ class EventRepository extends GetxService {
   void deleteEvent(String eventId) {
     events.removeWhere((e) => e.id == eventId);
     registeredEventIds.remove(eventId);
+    checkInPhotos.remove(eventId);
     eventParticipants.remove(eventId);
   }
 }

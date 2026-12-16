@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../core/services/device_feature_service.dart';
 import '../../core/widgets/event_banner_image.dart';
 import '../../core/widgets/event_poster_card.dart';
 import '../../data/models/event_model.dart';
@@ -8,10 +11,19 @@ import '../../data/models/user_role.dart';
 import '../../data/repositories/event_repository.dart';
 import '../auth/auth_controller.dart';
 
-/// Halaman Detail Item — menampilkan detail event dan aksi sesuai Role aktif
-/// (Admin: verifikasi/hapus, Penyelenggara: pantau peserta, Pengguna: RSVP).
-class EventDetailPage extends StatelessWidget {
+/// Halaman Detail Item — menampilkan detail event, fitur lokasi GPS + jarak,
+/// foto check-in kehadiran (Kamera/Galeri), serta aksi sesuai Role aktif.
+class EventDetailPage extends StatefulWidget {
   const EventDetailPage({super.key});
+
+  @override
+  State<EventDetailPage> createState() => _EventDetailPageState();
+}
+
+class _EventDetailPageState extends State<EventDetailPage> {
+  bool _isCheckingGps = false;
+  String? _userAddress;
+  double? _distanceKm;
 
   EventModel _resolveEventFromArguments(dynamic args) {
     if (args is EventModel) {
@@ -54,6 +66,47 @@ class EventDetailPage extends StatelessWidget {
     );
   }
 
+  Future<void> _checkMyLocationAndDistance(EventModel event) async {
+    setState(() => _isCheckingGps = true);
+    try {
+      final result =
+          await DeviceFeatureService.getCurrentLocationWithAddress();
+      if (result == null || !mounted) return;
+      double? computedDistance;
+      if (event.latitude != null && event.longitude != null) {
+        computedDistance = DeviceFeatureService.calculateDistanceKm(
+          result.latitude,
+          result.longitude,
+          event.latitude!,
+          event.longitude!,
+        );
+      }
+      setState(() {
+        _userAddress = result.address;
+        _distanceKm = computedDistance;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isCheckingGps = false);
+      }
+    }
+  }
+
+  Future<void> _captureCheckInPhoto(
+    EventRepository repo,
+    EventModel event,
+    ImageSource source,
+  ) async {
+    final result = await DeviceFeatureService.pickPhoto(source: source);
+    if (result == null) return;
+    repo.saveCheckInPhoto(event.id, result.bytes);
+    Get.snackbar(
+      'Foto Kehadiran Tersimpan',
+      'Bukti check-in "${result.fileName}" berhasil dilampirkan.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final initialEvent = _resolveEventFromArguments(Get.arguments);
@@ -66,8 +119,8 @@ class EventDetailPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: isUserRole ? DarkCatalogPalette.background : null,
       appBar: AppBar(
-        backgroundColor: isUserRole ? DarkCatalogPalette.surface : null,
-        foregroundColor: isUserRole ? DarkCatalogPalette.heading : null,
+        backgroundColor: isUserRole ? DarkCatalogPalette.navyDeep : null,
+        foregroundColor: isUserRole ? Colors.white : null,
         title: const Text('Detail Event'),
       ),
       body: Obx(() {
@@ -75,6 +128,7 @@ class EventDetailPage extends StatelessWidget {
         final role = authController.userRole.value;
         final registered = repo.isRegistered(event.id);
         final participants = repo.participantsFor(event.id);
+        final checkInBytes = repo.checkInPhotoFor(event.id);
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -100,8 +154,8 @@ class EventDetailPage extends StatelessWidget {
                       gradient: isUserRole
                           ? const LinearGradient(
                               colors: [
-                                DarkCatalogPalette.surface,
-                                DarkCatalogPalette.surfaceElevated,
+                                DarkCatalogPalette.navyDeep,
+                                DarkCatalogPalette.navyMid,
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
@@ -115,11 +169,6 @@ class EventDetailPage extends StatelessWidget {
                               end: Alignment.bottomRight,
                             ),
                       borderRadius: BorderRadius.circular(20),
-                      border: isUserRole
-                          ? Border.all(
-                              color: DarkCatalogPalette.amber.withAlpha(80),
-                            )
-                          : null,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,7 +203,7 @@ class EventDetailPage extends StatelessWidget {
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: isUserRole
-                                ? DarkCatalogPalette.heading
+                                ? Colors.white
                                 : colorScheme.onPrimaryContainer,
                           ),
                         ),
@@ -163,7 +212,7 @@ class EventDetailPage extends StatelessWidget {
                           'PENYELENGGARA: ${event.penyelenggara.toUpperCase()}',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: isUserRole
-                                ? DarkCatalogPalette.amber
+                                ? DarkCatalogPalette.mint
                                 : colorScheme.onPrimaryContainer,
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
@@ -178,20 +227,74 @@ class EventDetailPage extends StatelessWidget {
                     icon: Icons.calendar_month_outlined,
                     label: 'Tanggal & Waktu',
                     value: '${event.tanggal} • ${event.waktu}',
-                    isDarkUser: isUserRole,
+                    isUserCard: isUserRole,
                   ),
                   _InfoTile(
                     icon: Icons.location_on_outlined,
                     label: 'Lokasi Pelaksanaan',
                     value: event.lokasi,
-                    isDarkUser: isUserRole,
+                    isUserCard: isUserRole,
                   ),
+                  if (event.latitude != null && event.longitude != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12, left: 52),
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _isCheckingGps
+                                ? null
+                                : () => _checkMyLocationAndDistance(event),
+                            icon: _isCheckingGps
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.my_location_rounded,
+                                    size: 16),
+                            label: Text(
+                              _isCheckingGps
+                                  ? 'Mencari GPS...'
+                                  : 'Cek Lokasi & Jarak Saya (GPS)',
+                            ),
+                          ),
+                          if (_userAddress != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: DarkCatalogPalette.emerald.withAlpha(24),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: DarkCatalogPalette.emerald
+                                      .withAlpha(100),
+                                ),
+                              ),
+                              child: Text(
+                                _distanceKm != null
+                                    ? 'Lokasi Anda: $_userAddress\n'
+                                        'Jarak ke event: ${_distanceKm! < 1 ? '${(_distanceKm! * 1000).round()} m' : '${_distanceKm!.toStringAsFixed(2)} km'}'
+                                    : 'Lokasi Anda: $_userAddress',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   _InfoTile(
                     icon: Icons.groups_outlined,
                     label: 'Kuota Peserta',
                     value:
                         '${event.terdaftar}/${event.kuota} terdaftar (sisa ${event.sisaKuota} kursi)',
-                    isDarkUser: isUserRole,
+                    isUserCard: isUserRole,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -247,7 +350,7 @@ class EventDetailPage extends StatelessWidget {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
                             shadowColor: Colors.transparent,
-                            foregroundColor: DarkCatalogPalette.background,
+                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
                           onPressed: () {
@@ -271,6 +374,102 @@ class EventDetailPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (registered) ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        elevation: 0,
+                        color: DarkCatalogPalette.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(
+                            color: DarkCatalogPalette.border,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.camera_alt_outlined,
+                                    color: DarkCatalogPalette.amber,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Check-in Kehadiran (Foto Kamera / Galeri)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: DarkCatalogPalette.heading,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              if (checkInBytes != null) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxHeight: 240),
+                                    child: Image.memory(
+                                      checkInBytes,
+                                      width: double.infinity,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ] else
+                                const Text(
+                                  'Unggah foto bukti kehadiran di lokasi event menggunakan Kamera atau Galeri.',
+                                  style: TextStyle(
+                                    color: DarkCatalogPalette.muted,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 8,
+                                children: [
+                                  if (!kIsWeb)
+                                    FilledButton.tonalIcon(
+                                      onPressed: () => _captureCheckInPhoto(
+                                        repo,
+                                        event,
+                                        ImageSource.camera,
+                                      ),
+                                      icon: const Icon(Icons.camera_alt),
+                                      label: const Text('Ambil Foto Kamera'),
+                                    ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _captureCheckInPhoto(
+                                      repo,
+                                      event,
+                                      ImageSource.gallery,
+                                    ),
+                                    icon: const Icon(
+                                        Icons.photo_library_outlined),
+                                    label: const Text('Pilih dari Galeri'),
+                                  ),
+                                  if (checkInBytes != null)
+                                    TextButton.icon(
+                                      onPressed: () =>
+                                          repo.clearCheckInPhoto(event.id),
+                                      icon: const Icon(Icons.delete_outline),
+                                      label: const Text('Hapus Foto'),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ] else if (role == UserRole.admin) ...[
                     Text(
                       'Aksi Verifikasi Admin',
@@ -417,26 +616,15 @@ class _HeaderBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        gradient: highlight
-            ? const LinearGradient(
-                colors: [
-                  DarkCatalogPalette.amber,
-                  DarkCatalogPalette.amberDark,
-                ],
-              )
-            : null,
-        color: highlight ? null : DarkCatalogPalette.surfaceElevated,
+        color: highlight
+            ? DarkCatalogPalette.emerald
+            : Colors.white.withAlpha(30),
         borderRadius: BorderRadius.circular(20),
-        border: highlight
-            ? null
-            : Border.all(color: DarkCatalogPalette.borderStrong),
       ),
       child: Text(
         text,
-        style: TextStyle(
-          color: highlight
-              ? DarkCatalogPalette.background
-              : DarkCatalogPalette.heading,
+        style: const TextStyle(
+          color: Colors.white,
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
@@ -449,13 +637,13 @@ class _InfoTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final bool isDarkUser;
+  final bool isUserCard;
 
   const _InfoTile({
     required this.icon,
     required this.label,
     required this.value,
-    this.isDarkUser = false,
+    this.isUserCard = false,
   });
 
   @override
@@ -471,14 +659,14 @@ class _InfoTile extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: isDarkUser
+              color: isUserCard
                   ? DarkCatalogPalette.surfaceElevated
                   : colorScheme.primary.withAlpha(24),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               icon,
-              color: isDarkUser
+              color: isUserCard
                   ? DarkCatalogPalette.amber
                   : colorScheme.primary,
               size: 20,
@@ -492,7 +680,7 @@ class _InfoTile extends StatelessWidget {
                 Text(
                   label,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: isDarkUser
+                    color: isUserCard
                         ? DarkCatalogPalette.muted
                         : colorScheme.onSurfaceVariant,
                   ),
@@ -502,7 +690,7 @@ class _InfoTile extends StatelessWidget {
                   value,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: isDarkUser ? DarkCatalogPalette.heading : null,
+                    color: isUserCard ? DarkCatalogPalette.heading : null,
                   ),
                 ),
               ],

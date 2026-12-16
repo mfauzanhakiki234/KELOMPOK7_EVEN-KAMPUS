@@ -31,17 +31,19 @@ class EventKampusApp extends StatelessWidget {
   const EventKampusApp({
     super.key,
     this.initialRoute = AppRoutes.login,
+    this.useGoogleFonts = true,
   });
 
   final String initialRoute;
+  final bool useGoogleFonts;
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
       title: 'EventKampus',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme(useGoogleFonts: useGoogleFonts),
+      darkTheme: AppTheme.darkTheme(useGoogleFonts: useGoogleFonts),
       themeMode: StorageService.themeMode,
       initialRoute: initialRoute,
       getPages: AppPages.routes,
